@@ -229,7 +229,7 @@
                         <span class="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
                         1. 滑鼠參數 Mapping 設定
                     </h2>
-                    <a href="/gallery.html" class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-amber-300 bg-amber-300 px-3 py-2 text-xs font-bold text-[#38251f] shadow-lg shadow-amber-950/30 transition hover:-translate-y-0.5 hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
+                    <a id="gallery-link" href="/gallery.html" class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-amber-300 bg-amber-300 px-3 py-2 text-xs font-bold text-[#38251f] shadow-lg shadow-amber-950/30 transition hover:-translate-y-0.5 hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M4 20h16M6 17V5h12v12M9 8h6M9 11h6M9 14h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
                         </svg>
@@ -380,6 +380,11 @@
                     <p class="text-[10px] text-zinc-500 leading-tight">模型清單由伺服器 CF_MODELS 環境變數提供。FLUX.2 使用參考圖片編輯，不支援 Strength 參數。</p>
                 </div>
 
+                <div id="public-mode-notice" class="hidden rounded-xl border border-amber-700/60 bg-amber-950/30 p-3">
+                    <p id="public-mode-message" class="text-xs text-amber-200"></p>
+                    <div id="turnstile-widget" class="mt-2"></div>
+                </div>
+
                 <!-- 操作按鈕組 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <button id="btn-generate" class="sm:col-span-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-medium text-sm shadow-lg shadow-indigo-900/30 transition-all flex items-center justify-center gap-2">
@@ -466,6 +471,10 @@
         const experimentRecordTextarea = document.getElementById('experiment-record');
         const btnCopyRecord = document.getElementById('btn-copy-record');
         const btnExportFolder = document.getElementById('btn-export-folder');
+        const galleryLink = document.getElementById('gallery-link');
+        const publicModeNotice = document.getElementById('public-mode-notice');
+        const publicModeMessage = document.getElementById('public-mode-message');
+        const turnstileWidget = document.getElementById('turnstile-widget');
 
         // --- 2. 狀態變數 ---
         let isRecording = false;
@@ -475,6 +484,9 @@
         let recordingSegments = [];
         let generationHistory = [];
         let recordRefreshPending = false;
+        let publicMode = false;
+        let turnstileWidgetId = null;
+        let turnstileToken = null;
 
         // 滑鼠勞動統計數據
         const metrics = {
@@ -1260,6 +1272,71 @@
             });
         }
 
+        async function loadPublicSecurityConfig() {
+            const response = await fetch('/api/security-config');
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            if (!result.publicMode) return;
+            if (typeof result.turnstileSiteKey !== 'string' || !result.turnstileSiteKey) {
+                throw new Error('伺服器未設定安全驗證 Site Key。');
+            }
+
+            publicMode = true;
+            publicModeNotice.classList.remove('hidden');
+            const galleryMessage = result.publicGalleryEnabled
+                ? '既有作品畫廊為公開唯讀。'
+                : '既有作品畫廊已關閉。';
+            publicModeMessage.textContent = `公開體驗模式：每次生圖需完成驗證，全站每日最多 ${result.dailyGenerationLimit} 次。伺服器端匯出已關閉；${galleryMessage}`;
+            btnExportFolder.classList.add('hidden');
+            galleryLink.hidden = !result.publicGalleryEnabled;
+
+            await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                script.async = true;
+                script.defer = true;
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('無法載入 Cloudflare 安全驗證。'));
+                document.head.append(script);
+            });
+
+            if (!window.turnstile) {
+                throw new Error('Cloudflare 安全驗證未能啟動。');
+            }
+            turnstileWidgetId = window.turnstile.render(turnstileWidget, {
+                sitekey: result.turnstileSiteKey,
+                action: 'mouseterpiece',
+                callback: (token) => {
+                    turnstileToken = token;
+                },
+                'expired-callback': () => {
+                    turnstileToken = null;
+                },
+                'error-callback': () => {
+                    turnstileToken = null;
+                    showToast('安全驗證發生錯誤，請重新載入頁面。', 'error');
+                }
+            });
+        }
+
+        function takeTurnstileToken() {
+            if (!publicMode) return null;
+            if (!turnstileToken) {
+                throw new Error('請先完成 Cloudflare 安全驗證。');
+            }
+            const token = turnstileToken;
+            turnstileToken = null;
+            return token;
+        }
+
+        function resetTurnstileWidget() {
+            if (!publicMode || turnstileWidgetId === null || !window.turnstile) return;
+            turnstileToken = null;
+            window.turnstile.reset(turnstileWidgetId);
+        }
+
         // 所有供應商皆經由後端，API Key 不會暴露在瀏覽器。
         async function requestGeneratedImage(provider, imageBase64, prompt) {
             const modelId = provider === 'cloudflare' ? cloudflareModel.value : undefined;
@@ -1269,26 +1346,34 @@
             const preparedImage = provider === 'cloudflare'
                 ? await resizeImageForFlux(imageBase64)
                 : imageBase64;
-            const response = await fetch('/api/generate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    provider,
-                    modelId,
-                    imageBase64: preparedImage,
-                    prompt,
-                    negativePrompt: '',
-                    guidance: 7.5
-                })
-            });
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result.error || `HTTP ${response.status}`);
+            const requestBody = {
+                provider,
+                modelId,
+                imageBase64: preparedImage,
+                prompt,
+                negativePrompt: '',
+                guidance: 7.5
+            };
+            const challengeToken = takeTurnstileToken();
+            if (challengeToken) requestBody.turnstileToken = challengeToken;
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error || `HTTP ${response.status}`);
+                }
+                if (typeof result.imageUrl !== 'string' || !result.imageUrl.startsWith('data:image/')) {
+                    throw new Error('生圖服務回傳的圖片格式無效。');
+                }
+                return result.imageUrl;
+            } finally {
+                resetTurnstileWidget();
             }
-            if (typeof result.imageUrl !== 'string' || !result.imageUrl.startsWith('data:image/')) {
-                throw new Error('生圖服務回傳的圖片格式無效。');
-            }
-            return result.imageUrl;
         }
 
         // 顯示生成結果
@@ -1434,6 +1519,10 @@
             loadCloudflareModels().catch((error) => {
                 console.error(error);
                 showToast(`載入 Cloudflare 模型清單失敗：${error.message}`, 'error');
+            });
+            loadPublicSecurityConfig().catch((error) => {
+                console.error(error);
+                showToast(`載入公開模式設定失敗：${error.message}`, 'error');
             });
             scheduleExperimentRecordUpdate();
         };

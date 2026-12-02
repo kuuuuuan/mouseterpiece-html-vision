@@ -200,6 +200,18 @@ function closeArtwork() {
 
 async function loadGallery() {
   try {
+    const securityResponse = await fetch('/api/security-config');
+    const securityConfig = await securityResponse.json();
+    if (!securityResponse.ok) {
+      throw new Error(securityConfig.error || `HTTP ${securityResponse.status}`);
+    }
+    if (!securityConfig.publicGalleryEnabled) {
+      galleryMessage.hidden = false;
+      galleryMessage.className = 'message';
+      galleryMessage.textContent = '公開模式尚未開放既有作品畫廊。';
+      return;
+    }
+
     const response = await fetch('/api/gallery');
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);

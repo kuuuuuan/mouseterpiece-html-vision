@@ -1,4 +1,6 @@
 node_modules/
 .env
+/.public-generation-usage.json
+/.public-generation-usage.json.*.tmp
 /exports/*
 !/exports/.gitkeep

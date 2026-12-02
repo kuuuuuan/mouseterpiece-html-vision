@@ -1,17 +1,65 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
-import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { isIP } from 'node:net';
+import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(projectRoot, '.env') });
 
+function readPositiveInteger(value, fallback, name) {
+  if (value === undefined || value === '') return fallback;
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < 1) {
+    throw new Error(`${name} 必須是大於 0 的整數。`);
+  }
+  return number;
+}
+
+const publicMode = process.env.PUBLIC_MODE === 'true';
+const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY?.trim() || '';
+const turnstileSecretKey = process.env.TURNSTILE_SECRET_KEY?.trim() || '';
+const publicHostname = process.env.PUBLIC_HOSTNAME?.trim().toLowerCase() || '';
+const publicDailyGenerationLimit = readPositiveInteger(
+  process.env.PUBLIC_DAILY_GENERATION_LIMIT,
+  5,
+  'PUBLIC_DAILY_GENERATION_LIMIT'
+);
+const publicGenerationCooldownSeconds = readPositiveInteger(
+  process.env.PUBLIC_GENERATION_COOLDOWN_SECONDS,
+  60,
+  'PUBLIC_GENERATION_COOLDOWN_SECONDS'
+);
+const publicGalleryEnabled = publicMode
+  ? process.env.PUBLIC_GALLERY_ENABLED !== 'false'
+  : true;
+
+if (publicMode) {
+  if (!turnstileSiteKey || !turnstileSecretKey) {
+    throw new Error('公開模式需要設定 TURNSTILE_SITE_KEY 與 TURNSTILE_SECRET_KEY。');
+  }
+  if (!/^[a-z0-9.-]+$/.test(publicHostname)) {
+    throw new Error('公開模式需要在 PUBLIC_HOSTNAME 設定有效的網域名稱。');
+  }
+}
+
 const app = express();
+if (publicMode) app.set('trust proxy', 'loopback');
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+const jsonBodyLimit = publicMode ? '5mb' : '10mb';
+app.use(express.json({ limit: jsonBodyLimit }));
 app.use(express.static(path.join(projectRoot, 'public')));
+
+app.get('/api/security-config', (req, res) => {
+  res.json({
+    publicMode,
+    turnstileSiteKey: publicMode ? turnstileSiteKey : null,
+    dailyGenerationLimit: publicMode ? publicDailyGenerationLimit : null,
+    publicGalleryEnabled
+  });
+});
 
 const DEFAULT_CLOUDFLARE_MODELS = [
   '@cf/black-forest-labs/flux-2-klein-4b',
@@ -53,6 +101,152 @@ function requireSameOrigin(req, res, next) {
     return res.status(403).json({ error: '此功能只接受同源請求。' });
   }
   return next();
+}
+
+const generationCooldowns = new Map();
+const challengeAttemptWindows = new Map();
+const generationUsageFile = path.join(projectRoot, '.public-generation-usage.json');
+let generationUsageState;
+let generationUsageQueue = Promise.resolve();
+
+function getPublicClientIp(req) {
+  const remoteAddress = req.socket.remoteAddress || '';
+  const isLoopback = remoteAddress === '127.0.0.1'
+    || remoteAddress === '::1'
+    || remoteAddress === '::ffff:127.0.0.1';
+  const cloudflareAddress = req.get('cf-connecting-ip');
+  if (publicMode && isLoopback && isIP(cloudflareAddress)) return cloudflareAddress;
+  return remoteAddress || 'unknown';
+}
+
+function enforceChallengeAttemptLimit(clientIp, res) {
+  const now = Date.now();
+  const windowMilliseconds = 60 * 1000;
+  let window = challengeAttemptWindows.get(clientIp);
+
+  if (!window || now - window.startedAt >= windowMilliseconds) {
+    if (challengeAttemptWindows.size >= 10000) {
+      for (const [ip, attemptWindow] of challengeAttemptWindows) {
+        if (now - attemptWindow.startedAt >= windowMilliseconds) {
+          challengeAttemptWindows.delete(ip);
+        }
+      }
+    }
+    if (!window && challengeAttemptWindows.size >= 10000) {
+      throw new HttpError(503, '目前請求量較大，請稍後再試。');
+    }
+    window = { startedAt: now, count: 0 };
+  }
+
+  if (window.count >= 10) {
+    const retryAfter = Math.ceil((windowMilliseconds - (now - window.startedAt)) / 1000);
+    res.set('Retry-After', String(retryAfter));
+    throw new HttpError(429, '安全驗證嘗試次數過多，請稍後再試。');
+  }
+
+  window.count += 1;
+  challengeAttemptWindows.set(clientIp, window);
+}
+
+function recordGenerationCooldown(clientIp, res) {
+  const now = Date.now();
+  const cooldownMilliseconds = publicGenerationCooldownSeconds * 1000;
+  const previousRequestAt = generationCooldowns.get(clientIp);
+  if (previousRequestAt && now - previousRequestAt < cooldownMilliseconds) {
+    const retryAfter = Math.ceil((cooldownMilliseconds - (now - previousRequestAt)) / 1000);
+    res.set('Retry-After', String(retryAfter));
+    throw new HttpError(429, `請稍候 ${retryAfter} 秒後再生圖。`);
+  }
+
+  if (generationCooldowns.size >= 10000) {
+    for (const [ip, requestedAt] of generationCooldowns) {
+      if (now - requestedAt >= cooldownMilliseconds) generationCooldowns.delete(ip);
+    }
+    if (generationCooldowns.size >= 10000) {
+      throw new HttpError(503, '目前請求量較大，請稍後再試。');
+    }
+  }
+  generationCooldowns.set(clientIp, now);
+}
+
+async function verifyTurnstileToken(token, clientIp) {
+  if (!publicMode) return;
+  if (typeof token !== 'string' || token.length === 0 || token.length > 2048) {
+    throw new HttpError(403, '請先完成安全驗證。');
+  }
+
+  const formData = new URLSearchParams({
+    secret: turnstileSecretKey,
+    response: token
+  });
+  if (isIP(clientIp)) formData.set('remoteip', clientIp);
+
+  let response;
+  try {
+    response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formData,
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (error) {
+    throw new HttpError(502, `目前無法連線至安全驗證服務：${error.message}`);
+  }
+
+  if (!response.ok) {
+    throw new HttpError(502, '安全驗證服務目前無法使用，請稍後再試。');
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new HttpError(502, '安全驗證服務回傳了無法解析的資料。');
+  }
+
+  if (!result.success
+    || result.action !== 'mouseterpiece'
+    || typeof result.hostname !== 'string'
+    || result.hostname.toLowerCase() !== publicHostname) {
+    throw new HttpError(403, '安全驗證失敗或已過期，請重新完成驗證。');
+  }
+}
+
+async function reserveDailyGeneration() {
+  const reservation = generationUsageQueue.then(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!generationUsageState) {
+      try {
+        const savedState = JSON.parse(await readFile(generationUsageFile, 'utf8'));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(savedState.date)
+          || !Number.isSafeInteger(savedState.count)
+          || savedState.count < 0) {
+          throw new Error('公開生圖額度紀錄格式無效。');
+        }
+        generationUsageState = savedState.date === today
+          ? savedState
+          : { date: today, count: 0 };
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        generationUsageState = { date: today, count: 0 };
+      }
+    }
+
+    const currentCount = generationUsageState.date === today
+      ? generationUsageState.count
+      : 0;
+    if (currentCount >= publicDailyGenerationLimit) {
+      throw new HttpError(429, '今日公開生圖額度已用完，請明天再試。');
+    }
+
+    const nextState = { date: today, count: currentCount + 1 };
+    const temporaryFile = `${generationUsageFile}.${process.pid}.tmp`;
+    await writeFile(temporaryFile, `${JSON.stringify(nextState)}\n`);
+    await rename(temporaryFile, generationUsageFile);
+    generationUsageState = nextState;
+  });
+  generationUsageQueue = reservation.catch(() => {});
+  await reservation;
 }
 
 function parseImage(imageBase64) {
@@ -128,6 +322,9 @@ app.get('/api/models', (req, res) => {
 });
 
 app.get('/api/gallery', requireSameOrigin, async (req, res) => {
+  if (publicMode && !publicGalleryEnabled) {
+    return res.status(404).json({ error: '公開模式尚未開放作品畫廊。' });
+  }
   try {
     const exportRoot = getExportRoot();
     await mkdir(exportRoot, { recursive: true });
@@ -239,6 +436,9 @@ app.get('/api/gallery', requireSameOrigin, async (req, res) => {
 });
 
 app.get('/api/gallery/:folderName/:fileName', requireSameOrigin, async (req, res) => {
+  if (publicMode && !publicGalleryEnabled) {
+    return res.status(404).json({ error: '公開模式尚未開放作品畫廊。' });
+  }
   const { folderName, fileName } = req.params;
   if (!/^\d+$/.test(folderName)
     || !/^mouseterpiece_(?:ai_pass\d+|trajectory)\.png$/.test(fileName)) {
@@ -263,6 +463,9 @@ app.get('/api/gallery/:folderName/:fileName', requireSameOrigin, async (req, res
 });
 
 app.post('/api/export', requireSameOrigin, async (req, res) => {
+  if (publicMode) {
+    return res.status(403).json({ error: '公開模式不允許寫入伺服器端作品資料。' });
+  }
   let folderPath;
   try {
     const exportRoot = getExportRoot();
@@ -370,6 +573,12 @@ async function requestProvider(url, options, providerName) {
 
 app.post('/api/generate', async (req, res) => {
   try {
+    const clientIp = publicMode ? getPublicClientIp(req) : null;
+    if (publicMode) {
+      enforceChallengeAttemptLimit(clientIp, res);
+      await verifyTurnstileToken(req.body?.turnstileToken, clientIp);
+    }
+
     const {
       provider,
       modelId: requestedModelId,
@@ -409,6 +618,10 @@ app.post('/api/generate', async (req, res) => {
       formData.set('input_image_0', new Blob([image], { type: mimeType }), 'input.png');
       formData.set('guidance', String(guidance));
 
+      if (publicMode) {
+        recordGenerationCooldown(clientIp, res);
+        await reserveDailyGeneration();
+      }
       const response = await requestProvider(endpoint, {
         method: 'POST',
         headers: {
@@ -437,6 +650,10 @@ app.post('/api/generate', async (req, res) => {
       `Style and theme: ${prompt.trim()}`,
       negativePrompt.trim() ? `Avoid: ${negativePrompt.trim()}` : ''
     ].filter(Boolean).join(' ');
+    if (publicMode) {
+      recordGenerationCooldown(clientIp, res);
+      await reserveDailyGeneration();
+    }
     const response = await requestProvider(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -482,7 +699,8 @@ app.post('/api/generate', async (req, res) => {
 
 app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
-    return res.status(413).json({ error: '請求圖片過大，JSON body 上限為 10MB。' });
+    const bodyLimit = publicMode ? '5MB' : '10MB';
+    return res.status(413).json({ error: `請求內容過大，JSON body 上限為 ${bodyLimit}。` });
   }
   if (error instanceof SyntaxError && 'body' in error) {
     return res.status(400).json({ error: '請求內容不是有效的 JSON。' });
@@ -492,6 +710,7 @@ app.use((error, req, res, next) => {
 });
 
 const port = Number(process.env.PORT) || 3000;
-app.listen(port, () => {
+const listenHost = publicMode ? '127.0.0.1' : undefined;
+app.listen(port, listenHost, () => {
   console.log(`Mouseterpiece Lab listening on http://localhost:${port}`);
 });

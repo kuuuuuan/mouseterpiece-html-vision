@@ -33,6 +33,13 @@ CF_API_TOKEN=你的_Cloudflare_API_Token
 CF_MODELS=@cf/black-forest-labs/flux-2-klein-4b,@cf/black-forest-labs/flux-2-klein-9b,@cf/black-forest-labs/flux-2-dev
 CF_DEFAULT_MODEL=@cf/black-forest-labs/flux-2-klein-4b
 GEMINI_API_KEY=選填的_Gemini_API_Key
+PUBLIC_MODE=false
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+PUBLIC_HOSTNAME=your-public-hostname.example.com
+PUBLIC_DAILY_GENERATION_LIMIT=5
+PUBLIC_GENERATION_COOLDOWN_SECONDS=60
+PUBLIC_GALLERY_ENABLED=false
 ```
 
 預設的 `EXPORT_DIR=./exports` 會把結果存到 `server.js` 同層的 `exports` 資料夾；相對路徑以 `server.js` 所在目錄為基準，不受啟動伺服器時所在的終端機目錄影響。按下「下載實驗結果資料夾」時，Express 會在該路徑建立下一個編號資料夾，並將 PNG 與紀錄 JSON 一起寫入。若 `.env` 已存在，請只新增或更新 `EXPORT_DIR`；若要使用專案內的畫廊，請把它設為 `./exports`。從 Windows 複製來的 `.\exports` 也會在 macOS 自動正規化。不要覆蓋原有憑證。修改環境設定後需重新啟動伺服器。
@@ -44,6 +51,21 @@ npm start
 ```
 
 依終端機顯示的網址開啟應用程式，預設為 <http://localhost:3000>。`.env` 已列入 `.gitignore`，請勿提交 API Token 或 API Key。
+
+### 公開體驗模式
+
+若要讓任何人都能開啟網站、但不要求帳號登入，請先在 Cloudflare 建立 Turnstile widget，將網站網域加入允許清單，並在 `.env` 設定：
+
+- `PUBLIC_MODE=true`
+- `TURNSTILE_SITE_KEY` 與 `TURNSTILE_SECRET_KEY`：Turnstile widget 的 site key 與 secret key。Secret 只放在伺服器 `.env`。
+- `PUBLIC_HOSTNAME`：對外使用的完整主機名稱，不含 `https://` 或路徑。
+- `PUBLIC_DAILY_GENERATION_LIMIT`：全站每日生圖次數上限，預設 5；每次生成與每次迭代都計 1 次。次數在 UTC 午夜重設，額度狀態會保存在本機忽略檔案中。
+- `PUBLIC_GENERATION_COOLDOWN_SECONDS`：同一訪客兩次生圖間隔，預設 60 秒；安全驗證每個 IP 每分鐘最多嘗試 10 次。
+- `PUBLIC_GALLERY_ENABLED`：公開模式預設 `true`，以唯讀方式公開 `EXPORT_DIR` 中所有符合畫廊格式的作品與紀錄；設為 `false` 可隱藏畫廊。公開模式一律停用伺服器端匯出，訪客生成的圖片不會自動保存。公開畫廊會顯示作品圖片、提示詞與實驗參數，沒有逐件挑選功能。
+
+公開模式會要求每次生圖先完成 Turnstile，並將伺服器綁定至 `127.0.0.1`。接著以 Cloudflare Tunnel 將對外主機名稱轉送到本機伺服器，例如 `http://127.0.0.1:3333`；不需在路由器開啟入站埠。電腦與伺服器必須保持運作。請勿把 Turnstile secret 或供應商 API 金鑰放到前端或提交至 Git。
+
+這些應用程式端限制可降低濫用，但不能取代供應商帳戶的配額或使用限制；生圖失敗的請求也會占用每日額度。若要公開展示作品，請先整理 `EXPORT_DIR`，確認其中所有內容都可公開，再啟用畫廊。
 
 ## 專案結構
 
