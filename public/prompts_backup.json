@@ -1,0 +1,19 @@
+{
+  "themes": {
+    "landscape": "Create a clearly recognizable landscape with a calm lake in the foreground, a tree-lined shore in the middle distance, and layered mountains beneath an open sky. Keep the foreground, middle ground, and background distinct.",
+    "portrait": "Create a clearly recognizable shoulder-up portrait of one person, with a fully visible face, natural facial features, and a simple background. Keep the person as the unmistakable focal subject.",
+    "stillLife": "Create a clearly recognizable café still life featuring exactly five objects: a white ceramic coffee cup with a visible handle, one red apple, a clear glass bottle, a folded cream linen napkin, and an open sketchbook with one pencil. Arrange them on a simple wooden café table with visible space between every object. Show each object fully, with distinct silhouettes, realistic proportions, and clear details. Keep these five objects as the main subjects; do not merge, replace, obscure, or add objects.",
+    "architecture": "Create a clearly recognizable surreal architectural scene centered on one impossible but readable building, with distinct walls, windows, stairs, and a clear sense of scale. Keep the structure's silhouette and perspective legible.",
+    "abstract": "Create an abstract expressionist composition with no literal objects or readable text. Use intentional shapes, layered marks, and a clear visual focal point."
+  },
+  "styles": {
+    "monet": "impressionist oil painting, soft dappled light, broken color, and visible delicate brushstrokes",
+    "vangogh": "expressive post-impressionist oil painting, energetic swirling brushwork, and richly textured impasto",
+    "ukiyoe": "traditional Japanese ukiyo-e woodblock print, flat vibrant colors, fine outlines, and carefully balanced shapes",
+    "bauhaus": "Bauhaus-inspired geometric design, clean lines, simplified forms, and balanced modern composition",
+    "inkCyberpunk": "traditional Chinese ink wash painting with restrained cyberpunk neon accents and atmospheric haze",
+    "handPaintedAnime": "hand-painted Japanese animation background, lush nostalgic atmosphere, soft gouache textures, and carefully composed scenery"
+  },
+  "quality": "Use a clear focal hierarchy, coherent composition, and rich but controlled texture. Keep the selected subject recognizable and unobscured. No text, letters, logos, or watermarks.",
+  "mouseData": "Treat mouse-trace colors, click motifs, and dwell glows as supporting accents in the brushwork or background; never let them replace or obscure the selected subject."
+}

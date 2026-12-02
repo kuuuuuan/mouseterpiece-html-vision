@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mouseterpiece [實驗版]</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#f7efdb',
+                            900: '#f1e4c6',
+                            800: '#ead8af',
+                            700: '#ddc692',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            color-scheme: light;
+        }
+        body {
+            background-image:
+                radial-gradient(ellipse at 12% 0%, #fff8df 0, transparent 48%),
+                linear-gradient(120deg, #f8efd9, #efe1bf);
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f3e8cc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c9ae69;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a88747;
+        }
+        [class*="bg-zinc-900"] { background-color: #fbf5e5 !important; }
+        [class*="bg-zinc-800"] { background-color: #eee1c1 !important; }
+        [class*="bg-zinc-700"] { background-color: #dfcca0 !important; }
+        [class*="text-zinc-100"] { color: #38251f !important; }
+        [class*="text-zinc-200"] { color: #49342c !important; }
+        [class*="text-zinc-300"] { color: #5b4539 !important; }
+        [class*="text-zinc-400"] { color: #705b49 !important; }
+        [class*="text-zinc-500"] { color: #806b57 !important; }
+        [class*="text-zinc-600"] { color: #927d68 !important; }
+        [class*="text-indigo-400"] { color: #82352e !important; }
+        [class*="text-indigo-300"] { color: #672a25 !important; }
+        [class*="text-indigo-200"] { color: #5f423b !important; }
+        [class*="border-zinc-800"] { border-color: #d7c69b !important; }
+        [class*="border-zinc-700"] { border-color: #cdb98a !important; }
+        [class*="bg-[#0c0c0f]"] { background-color: #fbf7ea !important; }
+        /* 自訂滑桿樣式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #dfcca0;
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #9a3e32;
+            cursor: pointer;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #762a25;
+        }
+    </style>
+</head>
+<body class="bg-studio-950 text-zinc-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200 lg:h-screen lg:overflow-hidden flex flex-col">
+
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 左右雙欄分屏 -->
+    <div class="flex-1 flex flex-col lg:flex-row lg:h-screen overflow-hidden">
+
+        <!-- =========================================================
+             左側 (約 60% 寬度)：互動繪圖畫布與成果檢視
+             ========================================================= -->
+        <section class="w-full lg:w-[60%] h-[65vh] lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-studio-950 relative">
+            
+            <!-- 頂部工具列 -->
+            <header class="h-14 px-4 border-b border-zinc-800/80 bg-studio-900/80 backdrop-blur-md flex items-center justify-between gap-2 shrink-0 z-20">
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse" id="status-dot"></span>
+                        <h1 class="text-sm font-semibold tracking-wide text-zinc-100 hidden sm:block">Mouseterpiece Lab</h1>
+                    </div>
+                    <div class="h-4 w-[1px] bg-zinc-800 hidden sm:block"></div>
+                    <!-- 開始/暫停記錄 -->
+                    <button id="btn-toggle-record" title="點擊畫布後按 Enter 開始或停止記錄" aria-pressed="false" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-all flex items-center gap-1.5">
+                        <span id="record-icon">▶</span>
+                        <span id="record-text">開始記錄</span>
+                    </button>
+                    <!-- 清除畫布 -->
+                    <button id="btn-clear" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-all">
+                        清除畫布
+                    </button>
+                </div>
+
+                <!-- 顯示模式切換 -->
+                <div class="flex bg-studio-950 p-1 rounded-lg border border-zinc-800/80 text-xs">
+                    <button data-mode="canvas" class="view-mode-btn px-2.5 py-1 rounded-md font-medium transition-all bg-zinc-800 text-zinc-100">滑鼠軌跡</button>
+                    <button data-mode="result" class="view-mode-btn px-2.5 py-1 rounded-md font-medium transition-all text-zinc-400 hover:text-zinc-200">AI 結果</button>
+                    <button data-mode="split" class="view-mode-btn px-2.5 py-1 rounded-md font-medium transition-all text-zinc-400 hover:text-zinc-200">左右對比</button>
+                </div>
+            </header>
+
+            <!-- 畫布與成果顯示主體區 -->
+            <div class="flex-1 relative overflow-hidden bg-[#0c0c0f] flex" id="stage-container">
+                
+                <!-- 1. 滑鼠軌跡畫布容器 -->
+                <div id="canvas-wrapper" class="relative w-full h-full transition-all duration-300">
+                    <canvas id="art-canvas" tabindex="0" aria-label="滑鼠軌跡畫布。聚焦後按 Enter 開始或停止記錄。" class="block w-full h-full cursor-crosshair touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"></canvas>
+                    
+                    <!-- 畫布引導浮水印 (有軌跡後自動淡出) -->
+                    <div id="canvas-hint" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none transition-opacity duration-500">
+                        <div class="w-12 h-12 rounded-2xl bg-zinc-900/80 border border-zinc-800 flex items-center justify-center mb-3 text-indigo-400">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
+                        </div>
+                        <p class="text-sm text-zinc-400 font-medium">在此區域移動滑鼠、點擊、滾動滾輪或靜止停留</p>
+                        <p class="text-xs text-zinc-600 mt-1">點擊畫布後按 Enter 開始／停止記錄；移動、點擊、滾動或停留</p>
+                    </div>
+                </div>
+
+                <!-- 2. AI 生成結果容器 -->
+                <div id="result-wrapper" class="hidden relative w-full h-full bg-studio-950 border-l border-zinc-800/80 flex items-center justify-center p-4 overflow-hidden">
+                    <!-- 空狀態 -->
+                    <div id="result-empty" class="text-center max-w-xs">
+                        <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3 text-zinc-500">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        </div>
+                        <p class="text-sm text-zinc-400">尚未生成 AI 藝術畫作</p>
+                        <p class="text-xs text-zinc-600 mt-1">請在右側點擊「開始轉譯生圖」</p>
+                    </div>
+
+                    <!-- 生成圖片顯示 -->
+                    <img id="result-image" src="" alt="AI 生成結果" class="hidden max-w-full max-h-full object-contain rounded-xl shadow-2xl border border-zinc-800/80">
+                    
+                    <!-- 迭代次數徽章 -->
+                    <div id="pass-badge" class="hidden absolute top-4 right-4 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-medium backdrop-blur-md">
+                        Pass 1
+                    </div>
+
+                    <!-- Loading 遮罩 -->
+                    <div id="loading-overlay" class="hidden absolute inset-0 bg-studio-950/80 backdrop-blur-sm flex flex-col items-center justify-center z-30">
+                        <div class="w-10 h-10 border-2 border-indigo-500/30 border-t-indigo-400 rounded-full animate-spin mb-3"></div>
+                        <p id="loading-text" class="text-sm text-zinc-200 font-medium">正在轉譯滑鼠數據...</p>
+                        <p class="text-xs text-zinc-500 mt-1">依據所選模型可能需要數秒至十數秒</p>
+                    </div>
+                </div>
+
+                <!-- 畫布左下角懸浮即時數據小卡 -->
+                <div class="absolute bottom-4 left-4 z-20 bg-studio-900/85 backdrop-blur-md border border-zinc-800/90 rounded-xl p-3 shadow-xl pointer-events-none min-w-[230px]">
+                    <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-zinc-800/80">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">即時參數</span>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] text-zinc-500">色相</span>
+                            <span id="hud-hue-swatch" class="w-3.5 h-3.5 rounded-full border border-white/20 shadow-sm" style="background-color: hsl(200, 80%, 60%);"></span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">移動距離</span>
+                            <span id="hud-distance" class="font-mono font-medium text-zinc-200">0 px</span>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">點擊次數</span>
+                            <span id="hud-clicks" class="font-mono font-medium text-zinc-200">0 次</span>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">滾輪狀態</span>
+                            <span id="hud-wheel-mood" class="font-medium text-emerald-400">平靜待命</span>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">最長停留</span>
+                            <span id="hud-dwell" class="font-mono font-medium text-zinc-200">0.0 s</span>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">開始時間</span>
+                            <span id="hud-start-time" class="font-mono font-medium text-zinc-200">--</span>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 text-[11px] block">結束時間</span>
+                            <span id="hud-end-time" class="font-mono font-medium text-zinc-200">--</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- =========================================================
+             右側 (約 40% 寬度，可垂直捲動)：參數 Mapping 與 AI 模型面板
+             ========================================================= -->
+        <aside class="w-full lg:w-[40%] lg:h-full overflow-y-auto bg-studio-900 p-5 space-y-6">
+
+            <!-- 區塊 1：滑鼠參數 Mapping 設定 -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                        <span class="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
+                        1. 滑鼠參數 Mapping 設定
+                    </h2>
+                    <a href="/gallery.html" class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-amber-300 bg-amber-300 px-3 py-2 text-xs font-bold text-[#38251f] shadow-lg shadow-amber-950/30 transition hover:-translate-y-0.5 hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M4 20h16M6 17V5h12v12M9 8h6M9 11h6M9 14h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+                        </svg>
+                        作品畫廊
+                    </a>
+                </div>
+                <p class="text-[11px] text-zinc-500">即時影響畫布與 Prompt</p>
+
+                <!-- 1.1 移動距離 -> 色相範圍 -->
+                <div class="bg-studio-800/60 border border-zinc-800 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-zinc-200">移動距離 → 色相 (Hue Mapping)</label>
+                        <span id="val-max-dist" class="text-xs font-mono text-indigo-400">15000 px</span>
+                    </div>
+                    <input type="range" id="param-max-dist" min="2000" max="50000" step="1000" value="15000" class="w-full">
+                    
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>起始色相 Min</span>
+                                <span id="val-hue-min" class="font-mono">190°</span>
+                            </div>
+                            <input type="range" id="param-hue-min" min="0" max="360" value="190" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span>結束色相 Max</span>
+                                <span id="val-hue-max" class="font-mono">320°</span>
+                            </div>
+                            <input type="range" id="param-hue-max" min="0" max="360" value="320" class="w-full">
+                        </div>
+                    </div>
+                    <!-- 漸層色條預覽 -->
+                    <div id="hue-gradient-bar" class="h-2.5 w-full rounded-full border border-zinc-700/50"></div>
+                </div>
+
+                <!-- 1.2 點擊次數 -> 雜事繁多權重 -->
+                <div class="bg-studio-800/60 border border-zinc-800 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-zinc-200">點擊次數 → 雜事繁多權重</label>
+                        <span id="val-click-threshold" class="text-xs font-mono text-indigo-400">門檻: 15 次</span>
+                    </div>
+                    <input type="range" id="param-click-threshold" min="5" max="100" step="5" value="15" class="w-full">
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="text-[11px] text-zinc-400 shrink-0">轉譯視覺意象</span>
+                        <select id="param-click-motif" class="bg-studio-950 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500 w-full max-w-[180px]">
+                            <option value="intricate sparkling starlight and tiny constellations">星點與微光星芒</option>
+                            <option value="shattered geometric glass fragments and floating shards">幾何碎片與晶體</option>
+                            <option value="dense intricate ornamental details and baroque patterns">繁複紋理與細密裝飾</option>
+                            <option value="swirling autumn leaves and fluttering paper notes">飛舞紙片與落葉</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 1.3 滾輪靈敏度 & 停留思考門檻 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div data-strength-control class="bg-studio-800/60 border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-medium text-zinc-200">滾輪煩躁閾值</label>
+                            <span id="val-wheel-thresh" class="text-[11px] font-mono text-indigo-400">120</span>
+                        </div>
+                        <input type="range" id="param-wheel-thresh" min="50" max="300" step="10" value="120" class="w-full">
+                        <p class="text-[10px] text-zinc-500 leading-tight">高於此速度判為「煩躁趕工」，低於且間隔長判為「專注深思」。</p>
+                    </div>
+
+                    <div class="bg-studio-800/60 border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-medium text-zinc-200">停留思考門檻</label>
+                            <span id="val-dwell-thresh" class="text-[11px] font-mono text-indigo-400">1.5 s</span>
+                        </div>
+                        <input type="range" id="param-dwell-thresh" min="0.5" max="5.0" step="0.5" value="1.5" class="w-full">
+                        <p class="text-[10px] text-zinc-500 leading-tight">滑鼠靜止超過此秒數，將暈染出「思考熱點」水彩光暈。</p>
+                    </div>
+                </div>
+
+                <!-- 1.4 畫風與主題選擇 -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-zinc-300">藝術家畫風</label>
+                        <select id="param-style" class="w-full bg-studio-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+                            <option value="monet">莫內印象派</option>
+                            <option value="vangogh">梵谷厚塗風格</option>
+                            <option value="ukiyoe">浮世繪版畫</option>
+                            <option value="bauhaus">包浩斯幾何</option>
+                            <option value="inkCyberpunk">水墨賽博龐克</option>
+                            <option value="handPaintedAnime">手繪動畫背景風</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-medium text-zinc-300">主題大分類</label>
+                        <select id="param-theme" class="w-full bg-studio-800 border border-zinc-700 text-zinc-200 text-xs rounded-lg px-3 py-2 outline-none focus:border-indigo-500">
+                            <option value="landscape">風景畫 (Landscape)</option>
+                            <option value="portrait">肖像畫 (Portrait)</option>
+                            <option value="stillLife">靜物畫 (Still Life)</option>
+                            <option value="architecture">超現實建築 (Architecture)</option>
+                            <option value="abstract">抽象表現 (Abstract)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-zinc-800/80">
+
+            <!-- 區塊 2：AI 轉譯 Prompt 即時預覽 -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                        <span class="w-1.5 h-4 bg-emerald-500 rounded-full"></span>
+                        2. AI 轉譯 Prompt 即時預覽
+                    </h2>
+                    <button id="btn-sync-prompt" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition-colors">重新同步數據</button>
+                </div>
+
+                <!-- 中文意涵標籤 -->
+                <div id="zh-summary-tag" class="px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-200 leading-relaxed">
+                    滑鼠尚未開始移動，等待捕捉您的數位勞動軌跡...
+                </div>
+
+                <!-- 可手動微調的英文 Prompt -->
+                <textarea id="prompt-textarea" rows="4" class="w-full bg-studio-950 border border-zinc-800 focus:border-indigo-500 rounded-xl p-3 text-xs text-zinc-300 font-mono leading-relaxed outline-none resize-none" placeholder="英文 Prompt 將依據滑鼠數據自動生成..."></textarea>
+            </div>
+
+            <hr class="border-zinc-800/80">
+
+            <!-- 區塊 3：生圖模型 API 選擇與測試 -->
+            <div class="space-y-4 pb-4">
+                <h2 class="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+                    <span class="w-1.5 h-4 bg-amber-500 rounded-full"></span>
+                    3. 生圖模型 API 選擇與測試
+                </h2>
+
+                <!-- 模型來源選單 -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-zinc-400">選擇生圖模型來源</label>
+                    <select id="api-provider" class="w-full bg-studio-800 border border-zinc-700 text-zinc-100 text-xs rounded-lg px-3 py-2.5 outline-none focus:border-indigo-500">
+                        <option value="cloudflare" selected>Cloudflare Workers AI</option>
+                        <option value="gemini">Gemini Img2Img (需於伺服器設定 API Key)</option>
+                    </select>
+                </div>
+
+                <div id="cloudflare-model-control" class="bg-studio-800/60 border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                    <label for="cloudflare-model" class="text-xs font-medium text-zinc-200">Cloudflare Workers AI 模型</label>
+                    <select id="cloudflare-model" class="w-full bg-studio-950 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-500">
+                        <option value="@cf/black-forest-labs/flux-2-klein-4b">FLUX.2 [klein] 4B (快速、固定 4 步)</option>
+                        <option value="@cf/black-forest-labs/flux-2-klein-9b">FLUX.2 [klein] 9B (較高品質、固定 4 步)</option>
+                        <option value="@cf/black-forest-labs/flux-2-dev">FLUX.2 [dev] (高細節、多圖參考)</option>
+                    </select>
+                    <p class="text-[10px] text-zinc-500 leading-tight">模型清單由伺服器 CF_MODELS 環境變數提供。FLUX.2 使用參考圖片編輯，不支援 Strength 參數。</p>
+                </div>
+
+                <!-- 操作按鈕組 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button id="btn-generate" class="sm:col-span-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-medium text-sm shadow-lg shadow-indigo-900/30 transition-all flex items-center justify-center gap-2">
+                        <span>開始轉譯生圖</span>
+                    </button>
+                    
+                    <button id="btn-iterate" disabled class="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-70 disabled:cursor-not-allowed text-zinc-200 font-medium text-xs transition-all flex items-center justify-center gap-1.5 border border-zinc-700/80">
+                        <span>再次迭代轉譯 (Img2Img)</span>
+                    </button>
+
+                    <button id="btn-download" class="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs transition-all flex items-center justify-center gap-1.5 border border-zinc-700/80">
+                        <span>下載畫作</span>
+                    </button>
+                </div>
+
+                <div class="space-y-2 border-t border-zinc-800 pt-4">
+                    <label for="experiment-record" class="text-xs font-medium text-zinc-300">實驗紀錄（可複製）</label>
+                    <textarea id="experiment-record" rows="5" readonly class="w-full bg-studio-950 border border-zinc-800 rounded-xl p-3 text-[10px] text-zinc-400 font-mono leading-relaxed outline-none resize-y" aria-label="目前實驗參數與生圖紀錄"></textarea>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-copy-record" class="py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs border border-zinc-700/80">複製紀錄</button>
+                        <button id="btn-export-folder" class="py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-70 disabled:cursor-wait text-zinc-200 text-xs border border-zinc-700/80">下載實驗結果資料夾</button>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+    </div>
+
+    <script>
+        /**
+         * Mouseterpiece 滑鼠數位勞動藝術轉譯 [實驗版] - 核心邏輯
+         */
+        // --- 1. DOM 元素參照 ---
+        const canvas = document.getElementById('art-canvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const resultWrapper = document.getElementById('result-wrapper');
+        const canvasHint = document.getElementById('canvas-hint');
+        const resultEmpty = document.getElementById('result-empty');
+        const resultImage = document.getElementById('result-image');
+        const passBadge = document.getElementById('pass-badge');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+
+        // HUD 元素
+        const hudDistance = document.getElementById('hud-distance');
+        const hudClicks = document.getElementById('hud-clicks');
+        const hudWheelMood = document.getElementById('hud-wheel-mood');
+        const hudDwell = document.getElementById('hud-dwell');
+        const hudHueSwatch = document.getElementById('hud-hue-swatch');
+        const hudStartTime = document.getElementById('hud-start-time');
+        const hudEndTime = document.getElementById('hud-end-time');
+
+        // 控制按鈕
+        const btnToggleRecord = document.getElementById('btn-toggle-record');
+        const recordIcon = document.getElementById('record-icon');
+        const recordText = document.getElementById('record-text');
+        const statusDot = document.getElementById('status-dot');
+        const btnClear = document.getElementById('btn-clear');
+        const viewModeBtns = document.querySelectorAll('.view-mode-btn');
+
+        // 參數輸入
+        const paramMaxDist = document.getElementById('param-max-dist');
+        const paramHueMin = document.getElementById('param-hue-min');
+        const paramHueMax = document.getElementById('param-hue-max');
+        const hueGradientBar = document.getElementById('hue-gradient-bar');
+        const paramClickThreshold = document.getElementById('param-click-threshold');
+        const paramClickMotif = document.getElementById('param-click-motif');
+        const paramWheelThresh = document.getElementById('param-wheel-thresh');
+        const paramDwellThresh = document.getElementById('param-dwell-thresh');
+        const paramStyle = document.getElementById('param-style');
+        const paramTheme = document.getElementById('param-theme');
+
+        // Prompt 與 API
+        const zhSummaryTag = document.getElementById('zh-summary-tag');
+        const promptTextarea = document.getElementById('prompt-textarea');
+        const btnSyncPrompt = document.getElementById('btn-sync-prompt');
+        const apiProvider = document.getElementById('api-provider');
+        const cloudflareModel = document.getElementById('cloudflare-model');
+        const cloudflareModelControl = document.getElementById('cloudflare-model-control');
+        const btnGenerate = document.getElementById('btn-generate');
+        const btnIterate = document.getElementById('btn-iterate');
+        const btnDownload = document.getElementById('btn-download');
+        const experimentRecordTextarea = document.getElementById('experiment-record');
+        const btnCopyRecord = document.getElementById('btn-copy-record');
+        const btnExportFolder = document.getElementById('btn-export-folder');
+
+        // --- 2. 狀態變數 ---
+        let isRecording = false;
+        let currentViewMode = 'canvas'; // 'canvas' | 'result' | 'split'
+        let isPromptManuallyEdited = false;
+        let promptConfig = null;
+        let recordingSegments = [];
+        let generationHistory = [];
+        let recordRefreshPending = false;
+
+        // 滑鼠勞動統計數據
+        const metrics = {
+            totalDistance: 0,
+            clickCount: 0,
+            fastWheelCount: 0,
+            slowWheelCount: 0,
+            wheelMood: '平靜待命', // '煩躁、趕工' | '專注、深思' | '平靜待命'
+            maxDwellTime: 0,
+            dwellHotspots: 0,
+            currentHue: 190
+        };
+
+        // 繪圖追蹤狀態
+        let lastPos = null;
+        let lastMoveTime = Date.now();
+        let lastWheelTime = 0;
+        let dwellStartTime = Date.now();
+        let currentDwellPos = null;
+        let dwellThresholdCounted = false;
+        let isMouseInside = false;
+
+        // AI 生成狀態
+        let currentGeneratedBase64 = null; // 儲存生成圖片的 data URL 供二次迭代
+        let currentGeneratedDataUrl = null;
+        let iterationPass = 0;
+
+        function formatLocalTime(isoString) {
+            return isoString
+                ? new Date(isoString).toLocaleString('zh-TW', { hour12: false })
+                : '--';
+        }
+
+        function updateRecordingTimeHUD() {
+            const firstSegment = recordingSegments[0];
+            const lastSegment = recordingSegments[recordingSegments.length - 1];
+            hudStartTime.textContent = formatLocalTime(firstSegment?.startedAt);
+            hudEndTime.textContent = isRecording
+                ? '記錄中'
+                : formatLocalTime(lastSegment?.endedAt);
+            scheduleExperimentRecordUpdate();
+        }
+
+        function renderRecordingState() {
+            btnToggleRecord.setAttribute('aria-pressed', String(isRecording));
+            if (isRecording) {
+                recordIcon.textContent = '⏸';
+                recordText.textContent = '停止記錄';
+                btnToggleRecord.classList.replace('bg-zinc-800', 'bg-indigo-600');
+                btnToggleRecord.classList.replace('text-zinc-300', 'text-white');
+                btnToggleRecord.classList.replace('hover:bg-zinc-700', 'hover:bg-indigo-500');
+                statusDot.classList.replace('bg-zinc-500', 'bg-indigo-500');
+                statusDot.classList.add('animate-pulse');
+            } else {
+                recordIcon.textContent = '▶';
+                recordText.textContent = '開始記錄';
+                btnToggleRecord.classList.replace('bg-indigo-600', 'bg-zinc-800');
+                btnToggleRecord.classList.replace('text-white', 'text-zinc-300');
+                btnToggleRecord.classList.replace('hover:bg-indigo-500', 'hover:bg-zinc-700');
+                statusDot.classList.replace('bg-indigo-500', 'bg-zinc-500');
+                statusDot.classList.remove('animate-pulse');
+            }
+        }
+
+        function setRecordingState(shouldRecord) {
+            if (isRecording === shouldRecord) return;
+            const timestamp = new Date().toISOString();
+            if (shouldRecord) {
+                recordingSegments.push({ startedAt: timestamp, endedAt: null });
+                lastPos = null;
+                currentDwellPos = null;
+                dwellThresholdCounted = false;
+                dwellStartTime = Date.now();
+                lastWheelTime = 0;
+            } else {
+                const lastSegment = recordingSegments[recordingSegments.length - 1];
+                if (lastSegment && !lastSegment.endedAt) lastSegment.endedAt = timestamp;
+                lastPos = null;
+                currentDwellPos = null;
+                dwellThresholdCounted = false;
+            }
+            isRecording = shouldRecord;
+            renderRecordingState();
+            updateRecordingTimeHUD();
+        }
+
+        function getParameterSnapshot() {
+            return {
+                maxDistancePx: Number(paramMaxDist.value),
+                hueMin: Number(paramHueMin.value),
+                hueMax: Number(paramHueMax.value),
+                clickThreshold: Number(paramClickThreshold.value),
+                clickMotif: paramClickMotif.value,
+                wheelThreshold: Number(paramWheelThresh.value),
+                dwellThresholdSeconds: Number(paramDwellThresh.value),
+                style: paramStyle.value,
+                theme: paramTheme.value,
+                provider: apiProvider.value,
+                cloudflareModel: apiProvider.value === 'cloudflare' ? cloudflareModel.value : null
+            };
+        }
+
+        function getMetricSnapshot() {
+            return {
+                totalDistancePx: Math.round(metrics.totalDistance),
+                clickCount: metrics.clickCount,
+                fastWheelCount: metrics.fastWheelCount,
+                slowWheelCount: metrics.slowWheelCount,
+                wheelMood: metrics.wheelMood,
+                maxDwellTimeSeconds: Number(metrics.maxDwellTime.toFixed(1)),
+                dwellHotspots: metrics.dwellHotspots,
+                currentHue: metrics.currentHue
+            };
+        }
+
+        function getRecordingSnapshot() {
+            return {
+                startedAt: recordingSegments[0]?.startedAt || null,
+                endedAt: isRecording
+                    ? null
+                    : recordingSegments[recordingSegments.length - 1]?.endedAt || null,
+                isRecording,
+                segments: recordingSegments.map(segment => ({ ...segment }))
+            };
+        }
+
+        function buildExperimentRecord() {
+            const latestGeneration = generationHistory[generationHistory.length - 1] || null;
+            const isImageSelected = Boolean(currentGeneratedDataUrl && currentViewMode !== 'canvas');
+            return {
+                schemaVersion: 1,
+                exportedAt: new Date().toISOString(),
+                imageFilename: isImageSelected
+                    ? `mouseterpiece_ai_pass${iterationPass}.png`
+                    : 'mouseterpiece_trajectory.png',
+                recording: getRecordingSnapshot(),
+                metrics: getMetricSnapshot(),
+                currentSettings: getParameterSnapshot(),
+                prompt: {
+                    templateFile: 'public/prompts.json',
+                    autoSync: !isPromptManuallyEdited,
+                    currentText: promptTextarea.value,
+                    usedForLatestImage: latestGeneration?.prompt || null
+                },
+                generationHistory: generationHistory.map(entry => ({ ...entry }))
+            };
+        }
+
+        function scheduleExperimentRecordUpdate() {
+            if (recordRefreshPending || !experimentRecordTextarea) return;
+            recordRefreshPending = true;
+            requestAnimationFrame(() => {
+                experimentRecordTextarea.value = JSON.stringify(buildExperimentRecord(), null, 2);
+                recordRefreshPending = false;
+            });
+        }
+
+        function createGenerationRecord(provider, prompt, pass, inputSource) {
+            const modelId = provider === 'cloudflare' ? cloudflareModel.value : null;
+            return {
+                pass,
+                requestedAt: new Date().toISOString(),
+                provider,
+                modelId,
+                modelLabel: provider === 'cloudflare'
+                    ? cloudflareModel.selectedOptions[0]?.textContent || modelId
+                    : 'Gemini Img2Img',
+                guidance: provider === 'cloudflare' ? 7.5 : null,
+                inputSource,
+                prompt,
+                parameters: getParameterSnapshot(),
+                metrics: getMetricSnapshot(),
+                recording: getRecordingSnapshot()
+            };
+        }
+
+        function normalizeImageToPng(imageDataUrl) {
+            if (/^data:image\/png;base64,/i.test(imageDataUrl)) {
+                return Promise.resolve(imageDataUrl);
+            }
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => {
+                    const pngCanvas = document.createElement('canvas');
+                    pngCanvas.width = image.naturalWidth;
+                    pngCanvas.height = image.naturalHeight;
+                    const context = pngCanvas.getContext('2d');
+                    if (!context) {
+                        reject(new Error('無法建立圖片轉檔畫布。'));
+                        return;
+                    }
+                    context.drawImage(image, 0, 0);
+                    resolve(pngCanvas.toDataURL('image/png'));
+                };
+                image.onerror = () => reject(new Error('無法讀取要匯出的圖片。'));
+                image.src = imageDataUrl;
+            });
+        }
+
+        async function exportExperimentResults() {
+            const originalLabel = btnExportFolder.textContent;
+            btnExportFolder.disabled = true;
+            btnExportFolder.textContent = '正在匯出...';
+            try {
+                const record = buildExperimentRecord();
+                const selectedImage = currentGeneratedDataUrl && currentViewMode !== 'canvas'
+                    ? currentGeneratedDataUrl
+                    : canvas.toDataURL('image/png');
+                const imageDataUrl = await normalizeImageToPng(selectedImage);
+                const response = await fetch('/api/export', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ record, imageDataUrl })
+                });
+                let result;
+                try {
+                    result = await response.json();
+                } catch {
+                    throw new Error('匯出服務回傳了無法解析的資料。');
+                }
+                if (!response.ok) {
+                    throw new Error(result.error || `HTTP ${response.status}`);
+                }
+                showToast(`實驗結果已儲存至 ${result.folderPath}`, 'success');
+            } catch (error) {
+                console.error('Experiment export failed:', error);
+                showToast(`匯出失敗：${error.message}`, 'error');
+            } finally {
+                btnExportFolder.disabled = false;
+                btnExportFolder.textContent = originalLabel;
+            }
+        }
+
+        // --- 3. Toast 通知系統 ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-zinc-900 border-zinc-700 text-zinc-100',
+                success: 'bg-emerald-950/90 border-emerald-700/60 text-emerald-200',
+                error: 'bg-rose-950/90 border-rose-700/60 text-rose-200'
+            };
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 transform translate-x-4 opacity-0 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-4', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // --- 4. Canvas 初始化與響應式縮放 (保留現有畫面) ---
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            // 先備份現有畫布內容
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width || rect.width;
+            tempCanvas.height = canvas.height || rect.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            if (canvas.width > 0 && canvas.height > 0) {
+                tempCtx.drawImage(canvas, 0, 0);
+            }
+
+            // 調整尺寸
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            // 填滿深色底色並還原舊內容
+            ctx.fillStyle = '#fbf7ea';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            if (tempCanvas.width > 0 && tempCanvas.height > 0) {
+                ctx.drawImage(tempCanvas, 0, 0);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 5. 色相 Mapping 與漸層預覽更新 ---
+        function updateHueGradientBar() {
+            const hMin = parseInt(paramHueMin.value);
+            const hMax = parseInt(paramHueMax.value);
+            const hMid = Math.round((hMin + hMax) / 2);
+            hueGradientBar.style.background = `linear-gradient(to right, hsl(${hMin}, 85%, 60%), hsl(${hMid}, 85%, 60%), hsl(${hMax}, 85%, 60%))`;
+            computeCurrentHue();
+        }
+
+        function computeCurrentHue() {
+            const maxDist = parseInt(paramMaxDist.value);
+            const hMin = parseInt(paramHueMin.value);
+            const hMax = parseInt(paramHueMax.value);
+            const ratio = Math.min(metrics.totalDistance / maxDist, 1);
+            metrics.currentHue = Math.round(hMin + (hMax - hMin) * ratio);
+            hudHueSwatch.style.backgroundColor = `hsl(${metrics.currentHue}, 85%, 60%)`;
+            return metrics.currentHue;
+        }
+
+        // --- 6. 畫布視覺化繪製函式 ---
+
+        // 6.1 繪製滑鼠移動軌跡 (動態粗細 + HSL 色相)
+        function drawTrajectory(x1, y1, x2, y2, speed) {
+            const hue = computeCurrentHue();
+            const lineWidth = Math.max(1.2, Math.min(6, 4.5 - speed * 0.08));
+            
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = `hsla(${hue}, 85%, 62%, 0.75)`;
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = `hsla(${hue}, 90%, 60%, 0.4)`;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 6.2 繪製滑鼠點擊 (幾何星芒 / 多邊形節點印記)
+        function drawClickStarburst(x, y) {
+            const hue = computeCurrentHue();
+            const spikes = 6 + (metrics.clickCount % 4);
+            const outerRadius = 10 + Math.random() * 8;
+            const innerRadius = outerRadius * 0.4;
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(Math.random() * Math.PI);
+            ctx.beginPath();
+            for (let i = 0; i < spikes * 2; i++) {
+                const r = i % 2 === 0 ? outerRadius : innerRadius;
+                const angle = (i * Math.PI) / spikes;
+                const px = Math.cos(angle) * r;
+                const py = Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = `hsla(${(hue + 40) % 360}, 95%, 75%, 0.9)`;
+            ctx.fillStyle = `hsla(${(hue + 40) % 360}, 95%, 75%, 0.2)`;
+            ctx.lineWidth = 1.2;
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 6.3 繪製滾輪情緒 (煩躁散射粒子 vs 專注柔和波紋)
+        function drawWheelEffect(x, y, isRushing) {
+            const hue = computeCurrentHue();
+            ctx.save();
+            if (isRushing) {
+                // 煩躁、趕工：銳利散射粒子與高張力線段
+                const count = 12;
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 10 + Math.random() * 35;
+                    const len = 6 + Math.random() * 14;
+                    ctx.beginPath();
+                    ctx.moveTo(x + Math.cos(angle) * dist, y + Math.sin(angle) * dist);
+                    ctx.lineTo(x + Math.cos(angle) * (dist + len), y + Math.sin(angle) * (dist + len));
+                    ctx.strokeStyle = `hsla(${(hue + 160) % 360}, 95%, 65%, 0.85)`;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+            } else {
+                // 專注、深思：柔和擴散同心波紋
+                for (let i = 1; i <= 3; i++) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, i * 14, 0, Math.PI * 2);
+                    ctx.strokeStyle = `hsla(${hue}, 70%, 70%, ${0.35 / i})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        // 6.4 繪製停留思考光暈 (水彩圓環)
+        function drawDwellHalo(x, y, dwellSec) {
+            const hue = computeCurrentHue();
+            const radius = Math.min(85, 18 + dwellSec * 12);
+            const grad = ctx.createRadialGradient(x, y, 2, x, y, radius);
+            grad.addColorStop(0, `hsla(${hue}, 80%, 70%, 0.04)`);
+            grad.addColorStop(0.6, `hsla(${(hue + 25) % 360}, 75%, 60%, 0.025)`);
+            grad.addColorStop(1, `hsla(${hue}, 80%, 50%, 0)`);
+
+            ctx.save();
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // --- 7. 滑鼠事件監聽 ---
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        canvas.addEventListener('pointerdown', () => {
+            canvas.focus({ preventScroll: true });
+        });
+        canvas.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' || event.repeat) return;
+            event.preventDefault();
+            setRecordingState(!isRecording);
+        });
+
+        canvas.addEventListener('mouseenter', () => { isMouseInside = true; });
+        canvas.addEventListener('mouseleave', () => {
+            isMouseInside = false;
+            lastPos = null;
+            currentDwellPos = null;
+            dwellThresholdCounted = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isRecording) return;
+            canvasHint.style.opacity = '0';
+
+            const pos = getCanvasCoords(e);
+            const now = Date.now();
+
+            if (lastPos) {
+                const dx = pos.x - lastPos.x;
+                const dy = pos.y - lastPos.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > 1) {
+                    const dt = Math.max(1, now - lastMoveTime);
+                    const speed = dist / dt * 16;
+                    metrics.totalDistance += dist;
+                    drawTrajectory(lastPos.x, lastPos.y, pos.x, pos.y, speed);
+                    
+                    // 重置停留計時
+                    dwellStartTime = now;
+                    currentDwellPos = pos;
+                    dwellThresholdCounted = false;
+                    updateHUD();
+                }
+            } else {
+                dwellStartTime = now;
+                currentDwellPos = pos;
+                dwellThresholdCounted = false;
+            }
+
+            lastPos = pos;
+            lastMoveTime = now;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!isRecording) return;
+            canvasHint.style.opacity = '0';
+            const pos = getCanvasCoords(e);
+            metrics.clickCount += 1;
+            drawClickStarburst(pos.x, pos.y);
+            updateHUD();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            if (!isRecording) return;
+            e.preventDefault();
+            canvasHint.style.opacity = '0';
+
+            const pos = getCanvasCoords(e);
+            const now = Date.now();
+            const interval = now - lastWheelTime;
+            const delta = Math.abs(e.deltaY);
+            const thresh = parseInt(paramWheelThresh.value);
+
+            // 判斷煩躁趕工 vs 專注深思
+            const isRushing = delta >= thresh || (interval < 120 && delta > thresh * 0.5);
+            if (isRushing) {
+                metrics.fastWheelCount++;
+                metrics.wheelMood = '煩躁、趕工';
+                hudWheelMood.className = 'font-medium text-rose-400';
+            } else {
+                metrics.slowWheelCount++;
+                metrics.wheelMood = '專注、深思';
+                hudWheelMood.className = 'font-medium text-sky-400';
+            }
+
+            drawWheelEffect(pos.x, pos.y, isRushing);
+            lastWheelTime = now;
+            updateHUD();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        }, { passive: false });
+
+        // 停留思考偵測迴圈 (每 120ms 檢查一次)
+        setInterval(() => {
+            if (!isRecording || !isMouseInside || !currentDwellPos) return;
+            const dwellSec = (Date.now() - dwellStartTime) / 1000;
+            const thresh = parseFloat(paramDwellThresh.value);
+
+            if (dwellSec > metrics.maxDwellTime) {
+                metrics.maxDwellTime = dwellSec;
+                hudDwell.textContent = `${metrics.maxDwellTime.toFixed(1)} s`;
+            }
+
+            if (dwellSec >= thresh) {
+                drawDwellHalo(currentDwellPos.x, currentDwellPos.y, dwellSec);
+                if (!dwellThresholdCounted) {
+                    metrics.dwellHotspots++;
+                    dwellThresholdCounted = true;
+                    if (!isPromptManuallyEdited) updateHUD();
+                }
+            }
+        }, 120);
+
+        // 更新左下角 HUD
+        function updateHUD() {
+            hudDistance.textContent = `${Math.round(metrics.totalDistance).toLocaleString()} px`;
+            hudClicks.textContent = `${metrics.clickCount} 次`;
+            hudWheelMood.textContent = metrics.wheelMood;
+            hudDwell.textContent = `${metrics.maxDwellTime.toFixed(1)} s`;
+            computeCurrentHue();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        }
+
+        // --- 8. 自動組合英文 Prompt 與中文意涵標籤 ---
+        function getHueColorName(hue) {
+            if (hue < 20 || hue >= 340) return 'crimson red and warm coral';
+            if (hue < 50) return 'amber orange and golden ochre';
+            if (hue < 80) return 'sunlit yellow and warm chartreuse';
+            if (hue < 155) return 'emerald green and sage';
+            if (hue < 200) return 'teal cyan and aquamarine';
+            if (hue < 255) return 'deep cobalt blue and indigo';
+            if (hue < 295) return 'violet purple and lavender';
+            return 'magenta pink and rose';
+        }
+
+        async function loadPromptConfig() {
+            const response = await fetch('/prompts.json');
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            if (!result.themes || !result.styles || !result.quality || !result.mouseData) {
+                throw new Error('prompts.json 缺少必要的主題、畫風或 Prompt 設定。');
+            }
+
+            const missingTheme = [...paramTheme.options].find(option => !result.themes[option.value]);
+            const missingStyle = [...paramStyle.options].find(option => !result.styles[option.value]);
+            if (missingTheme || missingStyle) {
+                throw new Error('prompts.json 的主題或畫風 ID 與前端選單不一致。');
+            }
+            promptConfig = result;
+        }
+
+        function generateAutoPrompt() {
+            if (!promptConfig) return;
+            const distMeters = (metrics.totalDistance / 3779.5).toFixed(2); // 約略換算螢幕公尺
+            const colorDesc = getHueColorName(metrics.currentHue);
+            const clickThresh = parseInt(paramClickThreshold.value);
+            const clickMotif = paramClickMotif.value;
+            const styleDesc = promptConfig.styles[paramStyle.value];
+            const themeDesc = promptConfig.themes[paramTheme.value];
+
+            // 情緒氛圍詞彙
+            let moodEn = 'calm, balanced, and serene atmosphere';
+            let moodZh = '平靜穩定';
+            if (metrics.fastWheelCount > metrics.slowWheelCount) {
+                moodEn = 'dynamic high-tension energy, urgent kinetic motion, dramatic contrast';
+                moodZh = '煩躁趕工的高張力節奏';
+            } else if (metrics.slowWheelCount > 0) {
+                moodEn = 'deeply focused, contemplative, tranquil and meditative stillness';
+                moodZh = '專注深思的沉靜心流';
+            }
+
+            // 雜事繁多意象
+            const clutterEn = metrics.clickCount >= clickThresh
+                ? `filled with ${clickMotif} representing busy scattered thoughts`
+                : `subtle hints of ${clickMotif}`;
+
+            // 思考熱點光暈
+            const dwellEn = metrics.dwellHotspots > 0
+                ? 'glowing ethereal focal points of soft watercolor light representing moments of deep contemplation'
+                : 'flowing continuous composition';
+
+            // 組合中文摘要標籤
+            zhSummaryTag.innerHTML = `滑鼠跑了 <b>${distMeters} 公尺</b>（色相 ${metrics.currentHue}°），累積 <b>${metrics.clickCount} 次</b>點擊，呈現「<b>${moodZh}</b>」，共有 <b>${metrics.dwellHotspots} 個</b>深度思考熱點。`;
+
+            // 組合英文 Prompt
+            const prompt = [
+                themeDesc,
+                `Render the subject using ${styleDesc}.`,
+                `Dominant color palette: ${colorDesc}.`,
+                `Atmosphere: ${moodEn}.`,
+                `Mouse activity interpretation: ${clutterEn}; ${dwellEn}.`,
+                promptConfig.mouseData,
+                promptConfig.quality
+            ].join(' ');
+            promptTextarea.value = prompt;
+            scheduleExperimentRecordUpdate();
+        }
+
+        // --- 9. UI 控制事件綁定 ---
+        btnToggleRecord.addEventListener('click', () => setRecordingState(!isRecording));
+
+        btnClear.addEventListener('click', () => {
+            ctx.fillStyle = '#fbf7ea';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            metrics.totalDistance = 0;
+            metrics.clickCount = 0;
+            metrics.fastWheelCount = 0;
+            metrics.slowWheelCount = 0;
+            metrics.wheelMood = '平靜待命';
+            metrics.maxDwellTime = 0;
+            metrics.dwellHotspots = 0;
+            lastPos = null;
+            lastWheelTime = 0;
+            dwellStartTime = Date.now();
+            currentDwellPos = null;
+            dwellThresholdCounted = false;
+            recordingSegments = isRecording
+                ? [{ startedAt: new Date().toISOString(), endedAt: null }]
+                : [];
+            canvasHint.style.opacity = '1';
+            hudWheelMood.className = 'font-medium text-emerald-400';
+            isPromptManuallyEdited = false;
+            updateHUD();
+            updateRecordingTimeHUD();
+            showToast('已清除畫布與勞動統計數據', 'info');
+        });
+
+        // 檢視模式切換
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            viewModeBtns.forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('bg-zinc-800', 'text-zinc-100');
+                    btn.classList.remove('text-zinc-400');
+                } else {
+                    btn.classList.remove('bg-zinc-800', 'text-zinc-100');
+                    btn.classList.add('text-zinc-400');
+                }
+            });
+
+            if (mode === 'canvas') {
+                canvasWrapper.classList.remove('hidden', 'w-1/2');
+                canvasWrapper.classList.add('w-full');
+                resultWrapper.classList.add('hidden');
+                resultWrapper.classList.remove('w-1/2', 'w-full');
+            } else if (mode === 'result') {
+                canvasWrapper.classList.add('hidden');
+                resultWrapper.classList.remove('hidden', 'w-1/2');
+                resultWrapper.classList.add('w-full');
+            } else if (mode === 'split') {
+                canvasWrapper.classList.remove('hidden', 'w-full');
+                canvasWrapper.classList.add('w-1/2');
+                resultWrapper.classList.remove('hidden', 'w-full');
+                resultWrapper.classList.add('w-1/2');
+            }
+            setTimeout(resizeCanvas, 50);
+        }
+
+        viewModeBtns.forEach(btn => {
+            btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
+        });
+
+        // 參數滑桿即時顯示
+        paramMaxDist.addEventListener('input', () => {
+            document.getElementById('val-max-dist').textContent = `${paramMaxDist.value} px`;
+            computeCurrentHue();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        });
+        paramHueMin.addEventListener('input', () => {
+            document.getElementById('val-hue-min').textContent = `${paramHueMin.value}°`;
+            updateHueGradientBar();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        });
+        paramHueMax.addEventListener('input', () => {
+            document.getElementById('val-hue-max').textContent = `${paramHueMax.value}°`;
+            updateHueGradientBar();
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        });
+        paramClickThreshold.addEventListener('input', () => {
+            document.getElementById('val-click-threshold').textContent = `門檻: ${paramClickThreshold.value} 次`;
+            if (!isPromptManuallyEdited) generateAutoPrompt();
+        });
+        paramWheelThresh.addEventListener('input', () => {
+            document.getElementById('val-wheel-thresh').textContent = paramWheelThresh.value;
+        });
+        paramDwellThresh.addEventListener('input', () => {
+            document.getElementById('val-dwell-thresh').textContent = `${parseFloat(paramDwellThresh.value).toFixed(1)} s`;
+        });
+
+        [paramClickMotif, paramStyle, paramTheme].forEach(el => {
+            el.addEventListener('change', () => {
+                if (!isPromptManuallyEdited) generateAutoPrompt();
+            });
+        });
+
+        [
+            paramMaxDist,
+            paramHueMin,
+            paramHueMax,
+            paramClickThreshold,
+            paramClickMotif,
+            paramWheelThresh,
+            paramDwellThresh,
+            paramStyle,
+            paramTheme,
+            apiProvider,
+            cloudflareModel
+        ].forEach(element => {
+            element.addEventListener('input', scheduleExperimentRecordUpdate);
+            element.addEventListener('change', scheduleExperimentRecordUpdate);
+        });
+
+        promptTextarea.addEventListener('input', () => {
+            isPromptManuallyEdited = true;
+            scheduleExperimentRecordUpdate();
+        });
+
+        btnSyncPrompt.addEventListener('click', () => {
+            isPromptManuallyEdited = false;
+            generateAutoPrompt();
+            showToast('已重新依據滑鼠數據同步 Prompt', 'info');
+        });
+
+        apiProvider.addEventListener('change', () => {
+            cloudflareModelControl.classList.toggle('hidden', apiProvider.value !== 'cloudflare');
+        });
+
+        async function loadCloudflareModels() {
+            const response = await fetch('/api/models');
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            if (!Array.isArray(result.models) || result.models.length === 0) {
+                throw new Error('伺服器沒有設定可用的 Cloudflare 模型。');
+            }
+
+            cloudflareModel.replaceChildren();
+            for (const model of result.models) {
+                const option = document.createElement('option');
+                option.value = model.id;
+                option.textContent = model.label;
+                cloudflareModel.append(option);
+            }
+            cloudflareModel.value = result.defaultModel;
+            if (cloudflareModel.value !== result.defaultModel) {
+                throw new Error('預設 Cloudflare 模型不在 CF_MODELS 清單中。');
+            }
+            scheduleExperimentRecordUpdate();
+        }
+
+        function resizeImageForFlux(imageDataUrl) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => {
+                    const maxDimension = 511;
+                    const scale = Math.min(1, maxDimension / image.naturalWidth, maxDimension / image.naturalHeight);
+                    if (scale === 1) {
+                        resolve(imageDataUrl);
+                        return;
+                    }
+
+                    const resizedCanvas = document.createElement('canvas');
+                    resizedCanvas.width = Math.max(1, Math.floor(image.naturalWidth * scale));
+                    resizedCanvas.height = Math.max(1, Math.floor(image.naturalHeight * scale));
+                    const context = resizedCanvas.getContext('2d');
+                    context.drawImage(image, 0, 0, resizedCanvas.width, resizedCanvas.height);
+                    resolve(resizedCanvas.toDataURL('image/png'));
+                };
+                image.onerror = () => reject(new Error('無法讀取要送往 Cloudflare 的圖片。'));
+                image.src = imageDataUrl;
+            });
+        }
+
+        // 所有供應商皆經由後端，API Key 不會暴露在瀏覽器。
+        async function requestGeneratedImage(provider, imageBase64, prompt) {
+            const modelId = provider === 'cloudflare' ? cloudflareModel.value : undefined;
+            if (provider === 'cloudflare' && !modelId) {
+                throw new Error('請選擇 Cloudflare Workers AI 模型。');
+            }
+            const preparedImage = provider === 'cloudflare'
+                ? await resizeImageForFlux(imageBase64)
+                : imageBase64;
+            const response = await fetch('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    provider,
+                    modelId,
+                    imageBase64: preparedImage,
+                    prompt,
+                    negativePrompt: '',
+                    guidance: 7.5
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            if (typeof result.imageUrl !== 'string' || !result.imageUrl.startsWith('data:image/')) {
+                throw new Error('生圖服務回傳的圖片格式無效。');
+            }
+            return result.imageUrl;
+        }
+
+        // 顯示生成結果
+        function displayResultImage(dataUrl) {
+            currentGeneratedDataUrl = dataUrl;
+            currentGeneratedBase64 = dataUrl;
+
+            resultImage.src = dataUrl;
+            resultImage.classList.remove('hidden');
+            resultEmpty.classList.add('hidden');
+            
+            passBadge.textContent = `Pass ${iterationPass}`;
+            passBadge.classList.remove('hidden');
+
+            btnIterate.disabled = !currentGeneratedBase64;
+
+            if (currentViewMode === 'canvas') {
+                setViewMode('split');
+            }
+        }
+
+        // 主生圖按鈕邏輯
+        btnGenerate.addEventListener('click', async () => {
+            const provider = apiProvider.value;
+            const promptText = promptTextarea.value.trim();
+            if (!promptText) {
+                showToast('Prompt 不能為空', 'error');
+                return;
+            }
+
+            if (currentViewMode === 'canvas') setViewMode('split');
+            loadingOverlay.classList.remove('hidden');
+            loadingText.textContent = '正在轉譯滑鼠勞動數據...';
+            btnGenerate.disabled = true;
+
+            try {
+                loadingText.textContent = provider === 'cloudflare'
+                    ? 'Cloudflare Workers AI 正在轉譯滑鼠軌跡...'
+                    : 'Gemini 正在轉譯滑鼠軌跡...';
+                const generationRecord = createGenerationRecord(provider, promptText, 1, 'canvas');
+                const imageUrl = await requestGeneratedImage(
+                    provider,
+                    canvas.toDataURL('image/png'),
+                    promptText
+                );
+                iterationPass = 1;
+                generationRecord.completedAt = new Date().toISOString();
+                generationHistory = [generationRecord];
+                displayResultImage(imageUrl);
+                scheduleExperimentRecordUpdate();
+                showToast(`${provider === 'cloudflare' ? 'Cloudflare Workers AI' : 'Gemini'} 生圖完成！(Pass 1)`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast(`生成失敗：${err.message}`, 'error');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+                btnGenerate.disabled = false;
+            }
+        });
+
+        // 再次迭代轉譯 (Img2Img Pass N)
+        btnIterate.addEventListener('click', async () => {
+            if (!currentGeneratedBase64) return;
+            const promptText = promptTextarea.value.trim();
+
+            loadingOverlay.classList.remove('hidden');
+            loadingText.textContent = `正在進行第 ${iterationPass + 1} 次具象化迭代轉譯 (Img2Img)...`;
+            btnIterate.disabled = true;
+            btnGenerate.disabled = true;
+
+            try {
+                const provider = apiProvider.value;
+                const iterationPrompt = `Refine and further transform the previous image while preserving its composition. ${promptText}`;
+                const generationRecord = createGenerationRecord(
+                    provider,
+                    iterationPrompt,
+                    iterationPass + 1,
+                    `generated-image-pass-${iterationPass}`
+                );
+                const imageUrl = await requestGeneratedImage(
+                    provider,
+                    currentGeneratedBase64,
+                    iterationPrompt
+                );
+                iterationPass += 1;
+                generationRecord.completedAt = new Date().toISOString();
+                generationHistory.push(generationRecord);
+                displayResultImage(imageUrl);
+                scheduleExperimentRecordUpdate();
+                showToast(`完成第 ${iterationPass} 次具象化迭代！`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast(`迭代失敗：${err.message}`, 'error');
+                btnIterate.disabled = false;
+            } finally {
+                loadingOverlay.classList.add('hidden');
+                btnGenerate.disabled = false;
+            }
+        });
+
+        // 下載畫作
+        btnDownload.addEventListener('click', () => {
+            const link = document.createElement('a');
+            if (currentGeneratedDataUrl && currentViewMode !== 'canvas') {
+                link.href = currentGeneratedDataUrl;
+                link.download = `mouseterpiece_ai_pass${iterationPass}.png`;
+                showToast('正在下載 AI 生成畫作', 'success');
+            } else {
+                link.href = canvas.toDataURL('image/png');
+                link.download = `mouseterpiece_trajectory.png`;
+                showToast('正在下載滑鼠軌跡畫布', 'success');
+            }
+            link.click();
+        });
+
+        btnCopyRecord.addEventListener('click', async () => {
+            const record = JSON.stringify(buildExperimentRecord(), null, 2);
+            experimentRecordTextarea.value = record;
+            try {
+                await navigator.clipboard.writeText(record);
+                showToast('實驗紀錄已複製到剪貼簿', 'success');
+            } catch (error) {
+                console.error('Clipboard copy failed:', error);
+                showToast('無法存取剪貼簿，請選取文字欄內容後手動複製', 'error');
+            }
+        });
+
+        btnExportFolder.addEventListener('click', exportExperimentResults);
+
+        // --- 11. 啟動初始化 ---
+        window.onload = async () => {
+            resizeCanvas();
+            updateHueGradientBar();
+            renderRecordingState();
+            updateRecordingTimeHUD();
+            try {
+                await loadPromptConfig();
+                generateAutoPrompt();
+            } catch (error) {
+                console.error(error);
+                showToast(`載入 Prompt 設定失敗：${error.message}`, 'error');
+            }
+            loadCloudflareModels().catch((error) => {
+                console.error(error);
+                showToast(`載入 Cloudflare 模型清單失敗：${error.message}`, 'error');
+            });
+            scheduleExperimentRecordUpdate();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <title>作品畫廊 | Mouseterpiece Lab</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+            background: #591822;
+            color: #f6ead4;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            position: relative;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #591822;
+            background-image:
+                radial-gradient(ellipse at 18% 24%, #7a27321c 0, transparent 38%),
+                radial-gradient(ellipse at 78% 50%, #2e0a1018 0, transparent 46%),
+                linear-gradient(115deg, #591822, #621c27 52%, #51151f);
+            color: #f6ead4;
+        }
+        button, select { font: inherit; }
+        button { cursor: pointer; }
+        .topbar {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem clamp(1rem, 4vw, 3.5rem);
+            background: #3d1018;
+            border-bottom: 1px solid #9a6548;
+            color: #f7f1e7;
+        }
+        .brand { display: flex; align-items: center; gap: .75rem; }
+        .brand-mark { width: 12px; height: 12px; border-radius: 50%; background: #e5b84b; box-shadow: 0 0 12px #e5b84b66; }
+        .brand strong { letter-spacing: .04em; }
+        .back-link {
+            color: #f3d77e;
+            text-decoration: none;
+            border: 1px solid #a87a3d;
+            border-radius: 999px;
+            padding: .55rem .9rem;
+            font-size: .88rem;
+        }
+        .back-link:hover { background: #59212a; }
+        main { width: min(1400px, calc(100% - 2rem)); margin: 0 auto; padding: 2.6rem 0 0; }
+        .intro { margin-bottom: 2rem; }
+        .eyebrow { color: #e5b84b; font-size: .75rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+        h1 { margin: .45rem 0 .6rem; font-family: Georgia, "Noto Serif TC", serif; color: #fff0d2; font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 500; }
+        .intro p { color: #e2c9b5; line-height: 1.7; margin: 0; max-width: 700px; }
+        .filter-panel {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: .8rem;
+            padding: 1rem;
+            margin: 1.75rem 0 1rem;
+            background: #3d1018c9;
+            border: 1px solid #9d6943;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px #2e0a1044;
+        }
+        .filter-all, .filter-control select {
+            min-height: 42px;
+            border: 1px solid #b78a48;
+            border-radius: 8px;
+            background: #2e0a10;
+            color: #f8e9ca;
+        }
+        .filter-all { padding: .65rem 1rem; font-weight: 650; }
+        .filter-all[aria-pressed="true"] { color: #2e0a10; background: #e5b84b; border-color: #f2d577; }
+        .filter-control { display: grid; gap: .35rem; min-width: 190px; }
+        .filter-control span { color: #e9c987; font-size: .76rem; font-weight: 650; }
+        .filter-control select { padding: .6rem .75rem; }
+        .result-count { margin: .6rem .2rem 1rem; color: #e0c3ad; font-size: .85rem; }
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: clamp(1.25rem, 2.5vw, 2rem);
+            align-items: start;
+            padding-bottom: 225px;
+        }
+        .art-card { min-width: 0; animation: appear .35s ease both; }
+        .artwork-open {
+            width: 100%;
+            display: block;
+            padding: .58rem;
+            text-align: left;
+            color: #fff1d2;
+            background: #e5b84b;
+            border: 1px solid #f4d572;
+            border-radius: 3px;
+            box-shadow: 0 0 0 3px #2e0a10, 0 8px 0 #2e0a10, 0 15px 25px #19070b80;
+            transition: transform .2s ease, box-shadow .2s ease;
+        }
+        .artwork-open:hover, .artwork-open:focus-visible {
+            transform: translateY(-4px);
+            box-shadow: 0 0 0 3px #2e0a10, 0 10px 0 #2e0a10, 0 20px 30px #19070b99;
+        }
+        .mat { display: block; padding: .55rem; background: #2e0a10; }
+        .artwork-open img {
+            display: block;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: contain;
+            background: #45151d;
+            border: 1px solid #c28a37;
+        }
+        .card-caption { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .8rem .25rem .25rem; }
+        .card-title { color: #2e0a10; font-family: Georgia, "Noto Serif TC", serif; font-size: 1rem; font-weight: 700; }
+        .card-number { color: #493016; font-size: .74rem; font-weight: 700; letter-spacing: .08em; }
+        .card-meta { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 .25rem .2rem; color: #fff0c7; font-size: .75rem; }
+        .tag { padding: .22rem .5rem; border: 1px solid #9c7435; border-radius: 2px; background: #42121b; }
+        .message { padding: 3rem 1rem; text-align: center; color: #f0d7b6; }
+        .message.error { color: #ffd2be; }
+        .wall-baseboard {
+            position: relative;
+            height: 74px;
+            margin-top: 1rem;
+            border-top: 9px solid #2e0a10;
+            border-bottom: 20px solid #231a17;
+            background: linear-gradient(180deg, #68432f 0, #3c261f 46%, #2e201b 48%, #473025 100%);
+            box-shadow: 0 -3px 0 #bd8a43, 0 4px 0 #160e0c;
+        }
+        .wall-baseboard::after {
+            content: "";
+            position: absolute;
+            inset: 8px 0 auto;
+            height: 4px;
+            background: #a37441;
+            box-shadow: 0 2px 0 #2e0a10;
+        }
+        .gallery-foreground, .gallery-foreground * { pointer-events: none; }
+        .gallery-foreground {
+            position: fixed;
+            z-index: 10;
+            inset: auto 0 0;
+            height: 178px;
+        }
+        .foreground-floor {
+            position: absolute;
+            inset: auto 0 0;
+            height: 29px;
+            border-top: 6px solid #9b6538;
+            background: repeating-linear-gradient(90deg, #30201a 0 85px, #38251e 85px 170px);
+            box-shadow: 0 -4px 12px #21080c66;
+        }
+        .rope-barrier {
+            position: absolute;
+            inset: auto 0 23px;
+            width: 100%;
+            height: 68px;
+        }
+        .rope-barrier path { fill: none; stroke: #8d1d2a; stroke-width: 8; stroke-linecap: round; }
+        .rope-barrier circle { fill: #e5b84b; stroke: #2e0a10; stroke-width: 3; }
+        .viewer-figure {
+            position: absolute;
+            right: max(calc((100vw - 1200px) / 2 + 55px), 7vw);
+            bottom: 20px;
+            width: 116px;
+            height: 158px;
+            overflow: visible;
+            transform-origin: 50% 95%;
+            filter: drop-shadow(0 4px 1px #17080b66);
+            animation: visitor-breathe 3.2s ease-in-out infinite;
+        }
+        .copyright {
+            position: absolute;
+            right: 1rem;
+            bottom: 7px;
+            color: #e6d0b1;
+            font-size: .68rem;
+            letter-spacing: .02em;
+            text-shadow: 0 1px 3px #000;
+        }
+        .modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: #19070bd9; }
+        .modal-backdrop[hidden] { display: none; }
+        .modal {
+            width: min(950px, 100%);
+            max-height: min(88vh, 850px);
+            overflow: auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr);
+            background: #f4eddf;
+            border: 5px solid #e5b84b;
+            border-radius: 4px;
+            box-shadow: 0 0 0 5px #2e0a10, 0 24px 70px #0009;
+        }
+        .modal-art { padding: 1.2rem; display: grid; place-items: center; background: #3d1018; }
+        .modal-art img { max-width: 100%; max-height: 68vh; object-fit: contain; border: 8px solid #e5b84b; box-shadow: 0 0 0 4px #2e0a10; }
+        .modal-info { padding: 1.35rem; color: #30251d; }
+        .modal-heading { display: flex; align-items: start; justify-content: space-between; gap: .8rem; }
+        .modal-heading h2 { margin: 0; font: 500 1.5rem Georgia, "Noto Serif TC", serif; }
+        .close-button { border: 0; border-radius: 50%; width: 36px; height: 36px; color: #f7e6c6; background: #591822; font-size: 1.2rem; }
+        .details { display: grid; gap: .65rem; margin: 1.2rem 0; }
+        .detail { padding-bottom: .55rem; border-bottom: 1px solid #ded2bf; }
+        .detail dt { margin-bottom: .2rem; color: #78551f; font-size: .72rem; font-weight: 700; }
+        .detail dd { margin: 0; color: #40382d; font-size: .88rem; line-height: 1.55; overflow-wrap: anywhere; }
+        .prompt-detail dd { max-height: 170px; overflow: auto; white-space: pre-wrap; }
+        @keyframes visitor-breathe {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-2px) scale(1.015); }
+        }
+        @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 680px) {
+            main { padding-top: 2rem; }
+            .modal { grid-template-columns: 1fr; }
+            .modal-art img { max-height: 42vh; }
+            .topbar { padding: .85rem 1rem; }
+            .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1.1rem; padding-bottom: 205px; }
+            .gallery-foreground { height: 145px; }
+            .viewer-figure { right: 7vw; bottom: 16px; width: 88px; height: 120px; }
+            .rope-barrier { bottom: 21px; height: 55px; }
+            .copyright { left: .7rem; right: auto; bottom: 6px; max-width: 65%; font-size: .58rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+            .viewer-figure { animation: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>Mouseterpiece Gallery</strong></div>
+        <a class="back-link" href="/">返回創作工作室</a>
+    </header>
+
+    <main>
+        <section class="intro" aria-labelledby="gallery-title">
+            <div class="eyebrow">A small museum of mouse gestures</div>
+            <h1 id="gallery-title">滑鼠軌跡美術館</h1>
+            <p>每一幅作品都保留了生成時的畫風、主題與操作參數。選擇畫框，看看這次滑鼠勞動留下了什麼。</p>
+        </section>
+
+        <section class="filter-panel" aria-label="畫廊篩選">
+            <button id="filter-all" class="filter-all" type="button" aria-pressed="true">全部作品</button>
+            <label class="filter-control">
+                <span>藝術家風格</span>
+                <select id="style-filter"><option value="">全部風格</option></select>
+            </label>
+            <label class="filter-control">
+                <span>主題分類</span>
+                <select id="theme-filter"><option value="">全部主題</option></select>
+            </label>
+        </section>
+
+        <p id="result-count" class="result-count" aria-live="polite"></p>
+        <section id="gallery-grid" class="gallery-grid" aria-label="作品畫廊"></section>
+        <p id="gallery-message" class="message" role="status" hidden></p>
+        <div class="wall-baseboard" aria-hidden="true"></div>
+    </main>
+
+    <div class="gallery-foreground" aria-hidden="true">
+        <svg class="rope-barrier" viewBox="0 0 1200 70" preserveAspectRatio="none">
+            <path d="M24 18 C95 56 160 56 230 18 S365 56 435 18 S570 56 640 18 S775 56 845 18 S980 56 1050 18 S1120 42 1176 18"></path>
+            <g stroke="#2e0a10" stroke-width="5">
+                <path d="M24 18v38M230 18v38M435 18v38M640 18v38M845 18v38M1050 18v38M1176 18v38"></path>
+            </g>
+            <g>
+                <circle cx="24" cy="18" r="7"></circle><circle cx="230" cy="18" r="7"></circle>
+                <circle cx="435" cy="18" r="7"></circle><circle cx="640" cy="18" r="7"></circle>
+                <circle cx="845" cy="18" r="7"></circle><circle cx="1050" cy="18" r="7"></circle>
+                <circle cx="1176" cy="18" r="7"></circle>
+            </g>
+        </svg>
+        <svg class="viewer-figure" viewBox="0 0 120 170">
+            <g transform="translate(-35.6 -13.3) scale(.19)" stroke="none">
+                <!-- 長褲、襪子、鞋：兩腳朝左 -->
+                <path d="M470 686H512L510 887H470Z" fill="#080809"></path>
+                <path d="M524 685H564V890H524Z" fill="#19191a"></path>
+                <path d="M471 880H511L510 894H469Z" fill="#dcecf0"></path>
+                <path d="M525 884H565V895H523Z" fill="#f3f5f2"></path>
+                <path d="M470 882C446 887 409 896 389 905C376 912 373 921 379 929L474 931L510 919V888C493 891 480 893 470 882Z" fill="#302626"></path>
+                <path d="M379 924H505V931H379Z" fill="#211919"></path>
+                <path d="M524 888C510 893 480 897 453 906C435 912 425 921 429 930L431 933H520L535 926V933H566L565 889C549 895 535 897 524 888Z" fill="#392d2b"></path>
+                <path d="M429 928C426 918 441 909 462 900L472 898C474 908 477 919 475 932H431Z" fill="#4c403c"></path>
+                <path d="M431 929H521L535 923V929H566V933H535V926L520 934H431Z" fill="#241b1a"></path>
+                <path d="M370 657H662V674C661 692 651 702 631 702H403C382 702 372 689 370 674Z" fill="#121213"></path>
+
+                <!-- 方形側臉與後頸陰影 -->
+                <path d="M391 201C428 172 507 168 581 184C629 196 663 226 663 263V477L370 506V245C370 222 377 209 391 201Z" fill="#fac09e"></path>
+                <path d="M546 397C565 386 606 387 663 409L663 477L539 489Z" fill="#f38e72"></path>
+                <path d="M370 307L342 316L333 379H394V358H370Z" fill="#f18a70"></path>
+
+                <!-- 後側深色頭髮與高油頭 -->
+                <path d="M441 156H579C627 156 665 187 665 239V423C640 423 610 412 589 399L546 363L527 326L523 225L441 204Z" fill="#301415"></path>
+                <path d="M402 100C383 94 357 112 347 137C328 181 354 218 396 218H486C497 218 505 225 505 238V282C504 307 513 325 526 342C530 351 529 365 529 375H536V353C542 340 553 333 556 326V242C556 192 529 157 480 156H437C414 156 405 142 412 122L416 109C418 102 410 102 402 109Z" fill="#501c1c"></path>
+
+                <!-- 眉、眼、鬍子與耳朵 -->
+                <path d="M403 299C414 291 430 296 435 310" fill="none" stroke="#54211d" stroke-width="4.5" stroke-linecap="round"></path>
+                <circle cx="414.5" cy="324" r="10" fill="#1d1412"></circle>
+                <path d="M363 380C353 377 347 387 345 399C342 411 347 424 356 423C365 422 370 414 373 405L373 389Z" fill="#3e1b18"></path>
+                <path d="M371 383C385 375 397 382 410 392C428 405 443 412 467 409C451 421 428 427 405 425C388 425 374 419 366 409C359 401 362 390 371 383Z" fill="#5a201e"></path>
+                <path d="M558 328C578 319 595 332 600 354C606 379 590 411 569 416C550 421 535 406 535 383V371C535 351 544 335 558 328Z" fill="#fac09e"></path>
+                <path d="M562 344C575 339 587 350 586 365C586 382 575 400 562 400C551 400 547 389 548 377C548 362 551 349 562 344Z" fill="#ed8c72"></path>
+
+                <!-- 紅色背心、淺藍襯衫及斜領 -->
+                <path d="M442 490L665 471C668 494 667 530 667 561C666 598 670 638 674 669C591 682 476 689 376 674C367 673 362 670 362 660L366 572L370 503Z" fill="#c9203c"></path>
+                <path d="M556 481L665 471C668 494 667 530 667 561C666 599 670 638 674 669C641 675 607 679 568 682L548 596Z" fill="#86182d"></path>
+                <path d="M470 486L665 471L666 478L466 495Z" fill="#d43e53"></path>
+                <path d="M370 500L443 491L369 576Z" fill="#d9edf0"></path>
+                <path d="M400 496L443 491L409 530L392 515Z" fill="#8ec8cc"></path>
+                <path d="M469 487L440 492L369 565L365 589L432 546L429 536L447 540Z" fill="#e74660"></path>
+
+                <!-- 黑色領結 -->
+                <path d="M357 493C364 499 370 507 374 512C384 503 398 496 408 491V542C395 540 382 532 374 525C369 531 362 536 357 539Z" fill="#0b1112"></path>
+                <path d="M369 511C372 507 377 508 380 512V524C376 529 372 528 369 524Z" fill="#182122"></path>
+
+                <!-- 名牌與兩顆金色鈕扣 -->
+                <rect x="433" y="556" width="48" height="16" rx="1" fill="#a9512b"></rect>
+                <rect x="433" y="556" width="46" height="13" rx=".6" fill="#ef9b31"></rect>
+                <circle cx="376" cy="617" r="4" fill="#ed9b40"></circle>
+                <circle cx="376" cy="644" r="4" fill="#ed9b40"></circle>
+
+                <!-- 自然垂下的手與袖子：袖口覆蓋手腕 -->
+                <path d="M520 681L565 687C574 700 579 720 578 740C577 752 565 760 547 764L532 766V787C532 798 516 799 516 787L514 746C509 750 501 752 494 747L501 718C504 705 510 691 520 681Z" fill="#fac09e"></path>
+                <path d="M502 723L514 725L514 746C507 751 501 751 494 747Z" fill="#ed8c72"></path>
+                <path d="M531 746V765M548 745V763M565 742V756" fill="none" stroke="#e79076" stroke-width="3.5" stroke-linecap="round"></path>
+                <path d="M544 492C528 492 520 505 522 523C530 571 526 628 515 685C532 690 552 692 568 690C579 632 582 569 573 521C569 500 558 491 544 492Z" fill="#dbf0f3"></path>
+            </g>
+        </svg>
+        <div class="foreground-floor"></div>
+        <span class="copyright">Copyright © 2026 Kuan ｜XTDesign Lab. All Rights Reserved.</span>
+    </div>
+
+    <div id="artwork-modal" class="modal-backdrop" role="presentation" hidden>
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-art"><img id="modal-image" alt=""></div>
+            <div class="modal-info">
+                <div class="modal-heading">
+                    <h2 id="modal-title"></h2>
+                    <button id="modal-close" class="close-button" type="button" aria-label="關閉作品資訊">×</button>
+                </div>
+                <dl id="modal-details" class="details"></dl>
+            </div>
+        </section>
+    </div>
+
+    <script src="/gallery.js" defer></script>
+</body>
+</html>
