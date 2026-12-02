@@ -13,21 +13,21 @@
 
 在專案根目錄執行：
 
-```powershell
+```sh
 npm install
 ```
 
 若尚未有 `.env`，從範本建立：
 
-```powershell
-Copy-Item .env.example .env
+```sh
+cp .env.example .env
 ```
 
 編輯 `.env` 填入服務憑證：
 
 ```env
 PORT=3000
-EXPORT_DIR=.\exports
+EXPORT_DIR=./exports
 CF_ACCOUNT_ID=你的_Cloudflare_Account_ID
 CF_API_TOKEN=你的_Cloudflare_API_Token
 CF_MODELS=@cf/black-forest-labs/flux-2-klein-4b,@cf/black-forest-labs/flux-2-klein-9b,@cf/black-forest-labs/flux-2-dev
@@ -35,11 +35,11 @@ CF_DEFAULT_MODEL=@cf/black-forest-labs/flux-2-klein-4b
 GEMINI_API_KEY=選填的_Gemini_API_Key
 ```
 
-預設的 `EXPORT_DIR=.\exports` 會把結果存到 `server.js` 同層的 `exports` 資料夾；相對路徑以 `server.js` 所在目錄為基準，不受啟動伺服器時所在的終端機目錄影響。按下「下載實驗結果資料夾」時，Express 會在該路徑建立下一個編號資料夾，並將 PNG 與紀錄 JSON 一起寫入。若 `.env` 已存在，請只新增或更新 `EXPORT_DIR`；若要使用專案內的畫廊，請把它設為 `.\exports`。不要覆蓋原有憑證。修改環境設定後需重新啟動伺服器。
+預設的 `EXPORT_DIR=./exports` 會把結果存到 `server.js` 同層的 `exports` 資料夾；相對路徑以 `server.js` 所在目錄為基準，不受啟動伺服器時所在的終端機目錄影響。按下「下載實驗結果資料夾」時，Express 會在該路徑建立下一個編號資料夾，並將 PNG 與紀錄 JSON 一起寫入。若 `.env` 已存在，請只新增或更新 `EXPORT_DIR`；若要使用專案內的畫廊，請把它設為 `./exports`。從 Windows 複製來的 `.\exports` 也會在 macOS 自動正規化。不要覆蓋原有憑證。修改環境設定後需重新啟動伺服器。
 
 啟動伺服器：
 
-```powershell
+```sh
 npm start
 ```
 
@@ -155,7 +155,7 @@ Gemini 使用輸入圖片與文字指示生成圖片；目前不使用 Cloudflar
 - `mouseterpiece_ai_passN.png` 或 `mouseterpiece_trajectory.png`：沿用畫作原有命名。
 - `mouseterpiece_record_<timestamp>.json`：匯出的參數、記錄時間、Prompt 與生成歷程。
 
-若未設定 `EXPORT_DIR`，預設使用專案根目錄的 `.\exports`。路徑無法寫入或圖片格式錯誤時，API 會回傳明確錯誤訊息。匯出路徑是伺服器端路徑；使用本機 `npm start` 時，就是本機電腦上的設定路徑。`exports/` 的生成內容已列入 `.gitignore`。
+若未設定 `EXPORT_DIR`，預設使用專案根目錄的 `exports`。路徑無法寫入或圖片格式錯誤時，API 會回傳明確錯誤訊息。匯出路徑是伺服器端路徑；使用本機 `npm start` 時，就是本機電腦上的設定路徑。`exports/` 的生成內容已列入 `.gitignore`。
 
 `POST /api/generate` 接受 JSON：
 

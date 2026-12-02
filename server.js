@@ -77,7 +77,8 @@ function parseImage(imageBase64) {
 }
 
 function getExportRoot() {
-  const exportPath = process.env.EXPORT_DIR?.trim() || '.\\exports';
+  const exportPath = (process.env.EXPORT_DIR?.trim() || 'exports')
+    .replaceAll('\\', path.sep);
   const exportRoot = path.resolve(projectRoot, exportPath);
   if (exportRoot === path.parse(exportRoot).root) {
     throw new HttpError(400, 'EXPORT_DIR 不可設定為磁碟根目錄，請指定一個資料夾。');
